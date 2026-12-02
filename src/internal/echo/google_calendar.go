@@ -99,6 +99,7 @@ func (calendar *googleCalendar) registerRoutes(server *echo.Echo) {
 	routes := server.Group(googleCalendarPath, googleCalendarHeaders)
 	routes.GET("/start", calendar.start)
 	routes.GET("/callback", calendar.callback)
+	routes.POST("/preview", calendar.preview)
 }
 
 func googleCalendarHeaders(next echo.HandlerFunc) echo.HandlerFunc {

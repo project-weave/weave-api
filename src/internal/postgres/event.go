@@ -49,7 +49,7 @@ func (es *EventService) GetEvent(ctx context.Context, eID event.EventUUID) (*eve
 
 	defer func() {
 		if err := tx.Rollback(ctx); err != nil {
-			log.Fatalf("tx.Rollback failed: %v", err)
+			log.Printf("tx.Rollback failed: %v", err)
 		}
 	}()
 

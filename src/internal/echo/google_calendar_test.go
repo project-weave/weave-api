@@ -37,9 +37,15 @@ func (transport googleOAuthTransport) RoundTrip(request *http.Request) (*http.Re
 	return transport(request)
 }
 
-func TestGoogleOAuthRequiresPreviewWiring(t *testing.T) {
+func TestGoogleOAuthRequiresConfiguration(t *testing.T) {
 	server := NewServer(log.New(io.Discard, "", 0), nil)
 	server.server.Logger.SetOutput(io.Discard)
+	if err := server.RegisterGoogleCalendar(GoogleCalendarConfig{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := server.RegisterGoogleCalendar(GoogleCalendarConfig{ClientID: "test-client"}); err == nil {
+		t.Fatal("expected partial configuration to fail")
+	}
 	if response := googleOAuthRequest(server, http.MethodGet, "/start", "", nil); response.Code != http.StatusNotFound {
 		t.Fatalf("OAuth start status = %d, want 404", response.Code)
 	}
@@ -55,7 +61,7 @@ func TestGoogleOAuthConsent(t *testing.T) {
 		{"missing FreeBusy scope", "openid", http.StatusBadGateway},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			server, calendar, eventID := googleOAuthTestServer(t, true)
+			server, calendar, eventID := googleOAuthTestServer(t, event.Event{IsSpecificDates: true})
 			start := googleOAuthRequest(server, http.MethodGet, "/start?event_id="+eventID, "", nil)
 			if start.Code != http.StatusSeeOther {
 				t.Fatalf("start status = %d: %s", start.Code, start.Body)
@@ -129,7 +135,7 @@ func TestGoogleOAuthConsent(t *testing.T) {
 }
 
 func TestGoogleOAuthCancellationAndWeekdayPoll(t *testing.T) {
-	server, _, eventID := googleOAuthTestServer(t, true)
+	server, _, eventID := googleOAuthTestServer(t, event.Event{IsSpecificDates: true})
 	start := googleOAuthRequest(server, http.MethodGet, "/start?event_id="+eventID, "", nil)
 	consent, err := url.Parse(start.Header().Get("Location"))
 	if err != nil {
@@ -141,20 +147,21 @@ func TestGoogleOAuthCancellationAndWeekdayPoll(t *testing.T) {
 		t.Fatalf("unexpected cancellation response: %d %v", callback.Code, callback.Header())
 	}
 
-	server, _, eventID = googleOAuthTestServer(t, false)
+	server, _, eventID = googleOAuthTestServer(t, event.Event{})
 	start = googleOAuthRequest(server, http.MethodGet, "/start?event_id="+eventID, "", nil)
 	if start.Code != http.StatusBadRequest || len(start.Result().Cookies()) != 0 {
 		t.Fatalf("weekday start status = %d, cookies = %v", start.Code, start.Result().Cookies())
 	}
 }
 
-func googleOAuthTestServer(t *testing.T, specificDates bool) (*Server, *googleCalendar, string) {
+func googleOAuthTestServer(t *testing.T, poll event.Event) (*Server, *googleCalendar, string) {
 	t.Helper()
 	id, err := event.ToEventUUID("074f19c5-f609-4140-8cd9-82fef78b98f6")
 	if err != nil {
 		t.Fatal(err)
 	}
-	events := googleOAuthTestEvents{poll: event.Event{ID: id, IsSpecificDates: specificDates}}
+	poll.ID = id
+	events := googleOAuthTestEvents{poll: poll}
 	server := NewServer(log.New(io.Discard, "", 0), events)
 	server.server.Logger.SetOutput(io.Discard)
 	calendar, err := newGoogleCalendar(GoogleCalendarConfig{
