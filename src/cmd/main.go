@@ -70,6 +70,14 @@ func main() {
 	eventService := postgres.NewEventService(db)
 
 	server := echo.NewServer(logger, eventService)
+	if err := server.RegisterGoogleCalendar(echo.GoogleCalendarConfig{
+		ClientID:     os.Getenv("GOOGLE_CALENDAR_CLIENT_ID"),
+		ClientSecret: os.Getenv("GOOGLE_CALENDAR_CLIENT_SECRET"),
+		RedirectURI:  os.Getenv("GOOGLE_CALENDAR_REDIRECT_URI"),
+		CookieKey:    os.Getenv("GOOGLE_CALENDAR_COOKIE_KEY"),
+	}); err != nil {
+		logger.Fatal(err)
+	}
 
 	go func() {
 		if err := server.Start(fmt.Sprintf(":%d", cfg.port)); err != nil && !errors.Is(err, http.ErrServerClosed) {
