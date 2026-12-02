@@ -23,7 +23,7 @@ type Server struct {
 func NewServer(logger *log.Logger, es event.EventService) *Server {
 	e := echo.New()
 	e.Use(middleware.LoggerWithConfig(middleware.LoggerConfig{
-		Format: "method=${method}, uri=${uri}, status=${status}\n",
+		Format: "method=${method}, path=${path}, status=${status}\n",
 	}))
 	e.Use(middleware.BodyLimit("2M"))
 	e.Use(middleware.CORS())
