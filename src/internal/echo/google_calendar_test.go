@@ -40,10 +40,10 @@ func (transport googleOAuthTransport) RoundTrip(request *http.Request) (*http.Re
 func TestGoogleOAuthRequiresConfiguration(t *testing.T) {
 	server := NewServer(log.New(io.Discard, "", 0), nil)
 	server.server.Logger.SetOutput(io.Discard)
-	if err := server.RegisterGoogleCalendar(GoogleCalendarConfig{}); err != nil {
+	if err := server.RegisterGoogleCalendar(GoogleOAuthConfig{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := server.RegisterGoogleCalendar(GoogleCalendarConfig{ClientID: "test-client"}); err == nil {
+	if err := server.RegisterGoogleCalendar(GoogleOAuthConfig{ClientID: "test-client"}); err == nil {
 		t.Fatal("expected partial configuration to fail")
 	}
 	if response := googleOAuthRequest(server, http.MethodGet, "/start", "", nil); response.Code != http.StatusNotFound {
@@ -164,7 +164,7 @@ func googleOAuthTestServer(t *testing.T, poll event.Event) (*Server, *googleCale
 	events := googleOAuthTestEvents{poll: poll}
 	server := NewServer(log.New(io.Discard, "", 0), events)
 	server.server.Logger.SetOutput(io.Discard)
-	calendar, err := newGoogleCalendar(GoogleCalendarConfig{
+	calendar, err := newGoogleCalendar(GoogleOAuthConfig{
 		ClientID: "test-client", ClientSecret: "test-secret",
 		RedirectURI: testGoogleOrigin + googleCookiePath + "/callback",
 		CookieKey:   base64.StdEncoding.EncodeToString(make([]byte, 32)),

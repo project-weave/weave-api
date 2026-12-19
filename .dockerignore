@@ -1,3 +1,5 @@
-# flyctl launch added from .gitignore
-**/*.env
-fly.toml
+.git
+.github
+*.env
+.env.*
+client_secret*.json

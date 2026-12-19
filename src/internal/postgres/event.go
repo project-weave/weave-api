@@ -7,6 +7,7 @@ import (
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
+	"github.com/jackc/pgx/v5"
 	"github.com/project-weave/weave-api/src/internal/types/event"
 )
 
@@ -22,8 +23,8 @@ func NewEventService(db *DB) *EventService {
 
 func (es *EventService) AddEvent(ctx context.Context, e *event.Event) (event.EventUUID, error) {
 	sql, args, err := sq.Insert("events").
-		Columns("name", "is_specific_dates", "start_time", "end_time", "dates", "time_zone").
-		Values(e.Name, e.IsSpecificDates, e.StartTime, e.EndTime.Time, e.Dates, e.TimeZone).
+		Columns("name", "is_specific_dates", "start_time", "end_time", "dates", "time_zone", "owner_id").
+		Values(e.Name, e.IsSpecificDates, e.StartTime, e.EndTime.Time, e.Dates, e.TimeZone, e.OwnerID).
 		Suffix("RETURNING \"id\"").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
@@ -96,7 +97,7 @@ func (es *EventService) GetEvent(ctx context.Context, eID event.EventUUID) (*eve
 		if err != nil {
 			return nil, nil, err
 		}
-		response.Availabiliies = timeSlots
+		response.Availabilities = timeSlots
 		responses = append(responses, response)
 	}
 
@@ -156,26 +157,32 @@ func convertTimeSlotsToRanges(timeSlots []event.EventDateTime) ([][]event.EventD
 }
 
 func (e *EventService) UpsertUserEventAvailability(ctx context.Context, response event.EventResponse) error {
-	timeRanges, err := convertTimeSlotsToRanges(response.Availabiliies)
+	timeRanges, err := convertTimeSlotsToRanges(response.Availabilities)
 	if err != nil {
 		return err
 	}
 
-	sql, args, err := sq.Insert("event_responses").
-		Columns("user_id", "event_id", "alias", "availabilities").
-		Values(response.UserID, response.EventID, response.Alias, timeRanges).
-		PlaceholderFormat(sq.Dollar).
-		Suffix("ON CONFLICT (user_id, event_id, alias) DO UPDATE SET availabilities = ?", timeRanges).
-		ToSql()
-
-	if err != nil {
+	return pgx.BeginFunc(ctx, e.db.pool, func(tx pgx.Tx) error {
+		// Serialize the name check and the write for this poll. Legacy guests
+		// share one account, but a signed-in account owns a single response.
+		if _, err := tx.Exec(ctx, "SELECT 1 FROM events WHERE id = $1 FOR UPDATE", response.EventID); err != nil {
+			return err
+		}
+		var conflict bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (
+    SELECT 1 FROM event_responses WHERE event_id = $1
+    AND (user_id <> $2 OR alias <> $3)
+    AND (lower(btrim(alias)) = lower(btrim($3)) OR (user_id = $2 AND user_id <> guest_uuid()))
+  )`, response.EventID, response.UserID, response.Alias).Scan(&conflict); err != nil {
+			return err
+		}
+		if conflict {
+			return event.ErrAliasConflict
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO event_responses (user_id, event_id, alias, availabilities)
+    VALUES ($1, $2, $3, $4)
+    ON CONFLICT (user_id, event_id, alias) DO UPDATE SET availabilities = EXCLUDED.availabilities`,
+			response.UserID, response.EventID, response.Alias, timeRanges)
 		return err
-	}
-
-	_, err = e.db.pool.Exec(ctx, sql, args...)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	})
 }

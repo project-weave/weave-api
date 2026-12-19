@@ -18,8 +18,8 @@ type googleBusyInterval struct {
 	End   time.Time `json:"end"`
 }
 
-func (s *Server) RegisterGoogleCalendar(config GoogleCalendarConfig) error {
-	if config == (GoogleCalendarConfig{}) {
+func (s *Server) RegisterGoogleCalendar(config GoogleOAuthConfig) error {
+	if config == (GoogleOAuthConfig{}) {
 		return nil
 	}
 	calendar, err := newGoogleCalendar(config, s.EventService)
@@ -27,7 +27,7 @@ func (s *Server) RegisterGoogleCalendar(config GoogleCalendarConfig) error {
 		return err
 	}
 	calendar.registerRoutes(s.server)
-	s.googleCalendarOrigin = calendar.origin()
+	s.calendar = calendar
 	return nil
 }
 
@@ -89,9 +89,9 @@ func (g *googleCalendar) freeBusy(ctx context.Context, token string, start, end 
 	if err != nil {
 		return nil, err
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
-		return nil, errors.New("Google rejected the FreeBusy request")
+		return nil, errors.New("free/busy request rejected by Google")
 	}
 
 	var result struct {
@@ -104,19 +104,19 @@ func (g *googleCalendar) freeBusy(ctx context.Context, token string, start, end 
 		return nil, err
 	}
 	if len(result.Calendars) != 1 {
-		return nil, errors.New("Google did not return the requested primary calendar")
+		return nil, errors.New("missing primary calendar in Google response")
 	}
 	// Google can use the resolved calendar ID as the response key.
 	for _, calendar := range result.Calendars {
 		if calendar == nil || len(calendar.Errors) > 0 || calendar.Busy == nil {
-			return nil, errors.New("Google could not read the primary calendar")
+			return nil, errors.New("cannot read the primary Google calendar")
 		}
 		for _, interval := range calendar.Busy {
 			if interval.Start.IsZero() || !interval.Start.Before(interval.End) {
-				return nil, errors.New("Google returned an invalid busy interval")
+				return nil, errors.New("invalid busy interval from Google")
 			}
 		}
 		return calendar.Busy, nil
 	}
-	return nil, errors.New("Google did not return the requested primary calendar")
+	return nil, errors.New("missing primary calendar in Google response")
 }

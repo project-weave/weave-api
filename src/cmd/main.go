@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"flag"
 	"fmt"
@@ -28,6 +29,7 @@ func main() {
 
 	logger := log.New(os.Stdout, "", log.Ldate|log.Ltime)
 
+	viper.AutomaticEnv()
 	var dsn string
 	env := os.Getenv("ENV")
 
@@ -54,7 +56,7 @@ func main() {
 
 		if err := m.Up(); err != nil {
 			if !errors.Is(err, migrate.ErrNoChange) {
-				logger.Println("No changes were applied to database")
+				logger.Fatalf("Database migration failed: %v", err)
 			}
 		}
 	default:
@@ -67,15 +69,11 @@ func main() {
 		logger.Fatal(err)
 	}
 
+	defer db.Close()
 	eventService := postgres.NewEventService(db)
 
 	server := echo.NewServer(logger, eventService)
-	if err := server.RegisterGoogleCalendar(echo.GoogleCalendarConfig{
-		ClientID:     os.Getenv("GOOGLE_CALENDAR_CLIENT_ID"),
-		ClientSecret: os.Getenv("GOOGLE_CALENDAR_CLIENT_SECRET"),
-		RedirectURI:  os.Getenv("GOOGLE_CALENDAR_REDIRECT_URI"),
-		CookieKey:    os.Getenv("GOOGLE_CALENDAR_COOKIE_KEY"),
-	}); err != nil {
+	if err := registerGoogle(server, postgres.NewAccountService(db)); err != nil {
 		logger.Fatal(err)
 	}
 
@@ -89,4 +87,32 @@ func main() {
 	<-quit
 
 	server.Shutdown()
+}
+
+// Login and Calendar may be enabled independently on the same web client.
+// Keep accepting the original Calendar-only settings during rollout.
+func registerGoogle(server *echo.Server, accounts *postgres.AccountService) error {
+	config := echo.GoogleOAuthConfig{
+		ClientID:     cmp.Or(viper.GetString("GOOGLE_CLIENT_ID"), viper.GetString("GOOGLE_CALENDAR_CLIENT_ID")),
+		ClientSecret: cmp.Or(viper.GetString("GOOGLE_CLIENT_SECRET"), viper.GetString("GOOGLE_CALENDAR_CLIENT_SECRET")),
+		CookieKey:    cmp.Or(viper.GetString("GOOGLE_COOKIE_KEY"), viper.GetString("GOOGLE_CALENDAR_COOKIE_KEY")),
+	}
+	login := viper.GetString("GOOGLE_LOGIN_REDIRECT_URI")
+	calendar := viper.GetString("GOOGLE_CALENDAR_REDIRECT_URI")
+	if calendar == "" && login == "" && config != (echo.GoogleOAuthConfig{}) {
+		return errors.New("configure a Google login or Calendar redirect URI")
+	}
+	if calendar != "" {
+		config.RedirectURI = calendar
+		if err := server.RegisterGoogleCalendar(config); err != nil {
+			return err
+		}
+	}
+	if login != "" {
+		config.RedirectURI = login
+		if err := server.RegisterGoogleLogin(config, accounts); err != nil {
+			return err
+		}
+	}
+	return nil
 }

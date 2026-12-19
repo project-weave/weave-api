@@ -1,15 +1,18 @@
 module github.com/project-weave/weave-api
 
-go 1.20
+go 1.26.0
 
 require (
 	github.com/Masterminds/squirrel v1.5.4
+	github.com/coreos/go-oidc/v3 v3.22.0
+	github.com/go-jose/go-jose/v4 v4.1.8
 	github.com/go-playground/validator/v10 v10.19.0
 	github.com/golang-migrate/migrate/v4 v4.17.1
 	github.com/google/uuid v1.4.0
 	github.com/jackc/pgx/v5 v5.5.5
 	github.com/labstack/echo/v4 v4.11.1
 	github.com/spf13/viper v1.16.0
+	golang.org/x/oauth2 v0.38.0
 )
 
 require (

@@ -4,9 +4,11 @@ import (
 	"time"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/google/uuid"
 )
 
 type Event struct {
+	OwnerID         *uuid.UUID  `json:"-"`
 	ID              EventUUID   `json:"id"`
 	Name            string      `json:"name" validate:"required,min=1"`
 	StartTime       EventTime   `json:"start_time"`

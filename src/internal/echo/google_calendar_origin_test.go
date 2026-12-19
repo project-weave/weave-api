@@ -13,7 +13,7 @@ import (
 )
 
 func TestEventAdvertisesGoogleCalendarOnlyWhenAvailable(t *testing.T) {
-	config := GoogleCalendarConfig{
+	config := GoogleOAuthConfig{
 		ClientID: "example", ClientSecret: "secret",
 		RedirectURI: testGoogleOrigin + googleCookiePath + "/callback",
 		CookieKey:   base64.StdEncoding.EncodeToString(make([]byte, 32)),
@@ -21,10 +21,10 @@ func TestEventAdvertisesGoogleCalendarOnlyWhenAvailable(t *testing.T) {
 	for _, test := range []struct {
 		name          string
 		specificDates bool
-		config        GoogleCalendarConfig
+		config        GoogleOAuthConfig
 		want          string
 	}{
-		{"disabled", true, GoogleCalendarConfig{}, ""},
+		{"disabled", true, GoogleOAuthConfig{}, ""},
 		{"specific dates", true, config, testGoogleOrigin},
 		{"weekdays", false, config, ""},
 	} {

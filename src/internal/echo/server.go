@@ -14,11 +14,12 @@ import (
 )
 
 type Server struct {
-	googleCalendarOrigin string
-	logger               *log.Logger
-	server               *echo.Echo
-	validate             *validator.Validate
-	EventService         event.EventService
+	login        *googleLogin
+	calendar     *googleCalendar
+	logger       *log.Logger
+	server       *echo.Echo
+	validate     *validator.Validate
+	EventService event.EventService
 }
 
 func NewServer(logger *log.Logger, es event.EventService) *Server {
@@ -51,6 +52,7 @@ func NewServer(logger *log.Logger, es event.EventService) *Server {
 
 	// register event routes
 	s.RegisterEventRoutes()
+	s.server.GET("/v1/auth/session", s.session, privateResponse)
 
 	return s
 }
