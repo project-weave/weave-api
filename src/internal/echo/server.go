@@ -14,6 +14,8 @@ import (
 )
 
 type Server struct {
+	login        *googleLogin
+	calendar     *googleCalendar
 	logger       *log.Logger
 	server       *echo.Echo
 	validate     *validator.Validate
@@ -22,8 +24,13 @@ type Server struct {
 
 func NewServer(logger *log.Logger, es event.EventService) *Server {
 	e := echo.New()
-	e.Use(middleware.LoggerWithConfig(middleware.LoggerConfig{
-		Format: "method=${method}, uri=${uri}, status=${status}\n",
+	// Log only the route template, never an event link or OAuth query string.
+	e.Use(middleware.RequestLoggerWithConfig(middleware.RequestLoggerConfig{
+		LogMethod: true, LogRoutePath: true, LogStatus: true,
+		LogValuesFunc: func(_ echo.Context, values middleware.RequestLoggerValues) error {
+			logger.Printf("method=%s route=%s status=%d", values.Method, values.RoutePath, values.Status)
+			return nil
+		},
 	}))
 	e.Use(middleware.BodyLimit("2M"))
 	e.Use(middleware.CORS())
@@ -50,6 +57,7 @@ func NewServer(logger *log.Logger, es event.EventService) *Server {
 
 	// register event routes
 	s.RegisterEventRoutes()
+	s.server.GET("/v1/auth/session", s.session, privateResponse)
 
 	return s
 }
