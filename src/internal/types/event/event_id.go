@@ -31,9 +31,7 @@ func ToEventUUID(idStr string) (EventUUID, error) {
 		return EventUUID{}, fmt.Errorf("failed to parse UUID from Base64 bytes: %w", err)
 	}
 
-	out := EventUUID{parsedUUID}
-	fmt.Printf("%s -> %s\n", idStr, out.UUID)
-	return out, nil
+	return EventUUID{parsedUUID}, nil
 }
 
 func (eid *EventUUID) String() string {

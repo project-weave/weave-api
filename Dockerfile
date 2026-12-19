@@ -10,6 +10,10 @@ RUN go build ./src/cmd/main.go
 
 FROM debian:bookworm
 
+# Calendar calls need trusted HTTPS roots and current IANA time zone rules.
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates tzdata \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=builder /usr/src/app/main /usr/local/bin/
 COPY --from=builder /usr/src/app/src/migrations /usr/src/app/migrations
 

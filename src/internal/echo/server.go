@@ -14,10 +14,11 @@ import (
 )
 
 type Server struct {
-	logger       *log.Logger
-	server       *echo.Echo
-	validate     *validator.Validate
-	EventService event.EventService
+	googleCalendarOrigin string
+	logger               *log.Logger
+	server               *echo.Echo
+	validate             *validator.Validate
+	EventService         event.EventService
 }
 
 func NewServer(logger *log.Logger, es event.EventService) *Server {

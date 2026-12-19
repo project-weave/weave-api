@@ -27,6 +27,7 @@ func (s *Server) RegisterGoogleCalendar(config GoogleCalendarConfig) error {
 		return err
 	}
 	calendar.registerRoutes(s.server)
+	s.googleCalendarOrigin = calendar.origin()
 	return nil
 }
 

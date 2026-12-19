@@ -45,7 +45,12 @@ func (s *Server) GetEvent(ctx echo.Context) error {
 		return s.notFoundResponse(ctx, err)
 	}
 
-	return ctx.JSON(http.StatusOK, envelope{"event": event, "responses": responses})
+	result := envelope{"event": event, "responses": responses}
+	// Only the frontend hosting the registered redirect can receive the flow cookie.
+	if event.IsSpecificDates && s.googleCalendarOrigin != "" {
+		result["google_calendar_origin"] = s.googleCalendarOrigin
+	}
+	return ctx.JSON(http.StatusOK, result)
 }
 
 func (s *Server) UpsertUserEventAvailability(ctx echo.Context) error {

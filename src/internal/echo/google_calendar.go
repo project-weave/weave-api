@@ -106,7 +106,15 @@ func googleCalendarHeaders(next echo.HandlerFunc) echo.HandlerFunc {
 	return func(ctx echo.Context) error {
 		ctx.Response().Header().Set("Cache-Control", "no-store")
 		ctx.Response().Header().Set("Referrer-Policy", "no-referrer")
-		return next(ctx)
+		err := next(ctx)
+		// A failed navigation (including a missing or expired cookie) must
+		// not strand a participant on the callback URL with a code in it.
+		// Only the initiating tab knows which draft to restore.
+		request := ctx.Request()
+		if err != nil && request.Method == http.MethodGet && strings.Contains(request.Header.Get("Accept"), "text/html") {
+			return ctx.Redirect(http.StatusSeeOther, "/calendar/expired")
+		}
+		return err
 	}
 }
 
@@ -178,10 +186,13 @@ func (g *googleCalendar) callback(ctx echo.Context) error {
 	return ctx.Redirect(http.StatusSeeOther, pollURL+"failed")
 }
 
+func (g *googleCalendar) origin() string {
+	return g.redirectURI.Scheme + "://" + g.redirectURI.Host
+}
+
 // authorize consumes the browser's flow and keeps the Google token on the server.
 func (g *googleCalendar) authorize(ctx echo.Context, eventID string) (string, error) {
-	origin := g.redirectURI.Scheme + "://" + g.redirectURI.Host
-	if ctx.Request().Header.Get("Origin") != origin {
+	if ctx.Request().Header.Get("Origin") != g.origin() {
 		return "", echo.NewHTTPError(http.StatusForbidden, "Google Calendar authorization must be completed from Weave")
 	}
 

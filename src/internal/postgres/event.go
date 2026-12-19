@@ -82,6 +82,7 @@ func (es *EventService) GetEvent(ctx context.Context, eID event.EventUUID) (*eve
 	if err != nil {
 		return nil, nil, err
 	}
+	defer rows.Close()
 	for rows.Next() {
 		response := event.EventResponse{}
 		timeRanges := [][]event.EventDateTime{}
@@ -99,13 +100,16 @@ func (es *EventService) GetEvent(ctx context.Context, eID event.EventUUID) (*eve
 		responses = append(responses, response)
 	}
 
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
 	return &e, responses, nil
 }
 
 var timeSlotGapMins = 30
 
 func convertTimeRangesToTimeSlots(ranges [][]event.EventDateTime) ([]event.EventDateTime, error) {
-	var timeSlots []event.EventDateTime
+	timeSlots := []event.EventDateTime{}
 	for _, timeRange := range ranges {
 		startTime := timeRange[0]
 		endTime := timeRange[1]
