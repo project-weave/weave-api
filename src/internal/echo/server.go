@@ -24,8 +24,13 @@ type Server struct {
 
 func NewServer(logger *log.Logger, es event.EventService) *Server {
 	e := echo.New()
-	e.Use(middleware.LoggerWithConfig(middleware.LoggerConfig{
-		Format: "method=${method}, path=${path}, status=${status}\n",
+	// Log only the route template, never an event link or OAuth query string.
+	e.Use(middleware.RequestLoggerWithConfig(middleware.RequestLoggerConfig{
+		LogMethod: true, LogRoutePath: true, LogStatus: true,
+		LogValuesFunc: func(_ echo.Context, values middleware.RequestLoggerValues) error {
+			logger.Printf("method=%s route=%s status=%d", values.Method, values.RoutePath, values.Status)
+			return nil
+		},
 	}))
 	e.Use(middleware.BodyLimit("2M"))
 	e.Use(middleware.CORS())
